@@ -1,0 +1,1 @@
+"""Impact-aware execution strategy."""
