@@ -97,3 +97,36 @@ def test_market_order_cannot_rest_in_book() -> None:
         match="only limit orders can rest in the order book",
     ):
         book.add_order(order)
+
+
+def test_remove_filled_front_removes_order_and_empty_price_level() -> None:
+    book = LimitOrderBook()
+    order = make_limit_order(
+        order_id=1,
+        side=Side.BUY,
+        price=100.0,
+        quantity=10,
+    )
+
+    book.add_order(order)
+    order.remaining_quantity = 0
+
+    book.remove_filled_front(Side.BUY, 100.0)
+
+    assert 100.0 not in book.bids
+
+
+def test_remove_filled_front_keeps_unfilled_orders() -> None:
+    book = LimitOrderBook()
+
+    first = make_limit_order(1, Side.BUY, 100.0, timestamp=1)
+    second = make_limit_order(2, Side.BUY, 100.0, timestamp=2)
+
+    book.add_order(first)
+    book.add_order(second)
+
+    first.remaining_quantity = 0
+
+    book.remove_filled_front(Side.BUY, 100.0)
+
+    assert list(book.bids[100.0]) == [second]

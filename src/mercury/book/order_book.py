@@ -33,3 +33,17 @@ class LimitOrderBook:
             return None
 
         return min(self.asks)
+
+    def remove_filled_front(self, side: Side, price: float) -> None:
+        book = self.bids if side == Side.BUY else self.asks
+
+        if price not in book:
+            return
+
+        queue = book[price]
+
+        while queue and queue[0].remaining_quantity == 0:
+            queue.popleft()
+
+        if not queue:
+            del book[price]
