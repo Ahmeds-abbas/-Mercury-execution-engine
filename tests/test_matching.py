@@ -1,9 +1,9 @@
 import pytest
 
-from mercury.book.matching import can_cross, match_quantity
+from mercury.book.matching import can_cross, match_order, match_quantity
 from mercury.book.order import Order, OrderType, Side
 from mercury.book.order_book import LimitOrderBook
-from mercury.book.matching import can_cross, match_order, match_quantity
+
 
 def make_order(
     order_id: int,
@@ -170,9 +170,9 @@ def test_market_buy_matches_across_multiple_price_levels() -> None:
         3,
     )
 
-    traded = match_order(incoming, book)
+    trades = match_order(incoming, book)
 
-    assert traded == 80
+    assert sum(trade.quantity for trade in trades) == 80
     assert incoming.remaining_quantity == 0
 
     assert 101.0 not in book.asks
@@ -212,9 +212,9 @@ def test_market_sell_matches_across_multiple_price_levels() -> None:
         3,
     )
 
-    traded = match_order(incoming, book)
+    trades = match_order(incoming, book)
 
-    assert traded == 80
+    assert sum(trade.quantity for trade in trades) == 80
     assert incoming.remaining_quantity == 0
 
     assert 100.0 not in book.bids
@@ -255,10 +255,46 @@ def test_limit_buy_stops_when_next_ask_is_above_limit() -> None:
         3,
     )
 
-    traded = match_order(incoming, book)
+    trades = match_order(incoming, book)
 
-    assert traded == 30
+    assert sum(trade.quantity for trade in trades) == 30
     assert incoming.remaining_quantity == 50
 
     assert 101.0 not in book.asks
-    assert book.asks[102.0][0].remaining_quantity == 100    
+    assert book.asks[102.0][0].remaining_quantity == 100
+
+
+def test_matching_creates_trade_records() -> None:
+    book = LimitOrderBook()
+
+    resting_sell = make_order(
+        1,
+        Side.SELL,
+        OrderType.LIMIT,
+        30,
+        101.0,
+        1,
+    )
+
+    book.add_order(resting_sell)
+
+    incoming_buy = make_order(
+        2,
+        Side.BUY,
+        OrderType.MARKET,
+        20,
+        None,
+        2,
+    )
+
+    trades = match_order(incoming_buy, book)
+
+    assert len(trades) == 1
+
+    trade = trades[0]
+
+    assert trade.buyer_order_id == 2
+    assert trade.seller_order_id == 1
+    assert trade.price == 101.0
+    assert trade.quantity == 20
+    assert trade.timestamp == 2
