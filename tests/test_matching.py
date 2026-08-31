@@ -1,6 +1,6 @@
 import pytest
 
-from mercury.book.matching import can_cross
+from mercury.book.matching import can_cross, match_quantity
 from mercury.book.order import Order, OrderType, Side
 from mercury.book.order_book import LimitOrderBook
 
@@ -9,15 +9,17 @@ def make_order(
     order_id: int,
     side: Side,
     order_type: OrderType,
+    quantity: int,
     price: float | None,
+    timestamp: int,
 ) -> Order:
     return Order(
         order_id=order_id,
         side=side,
         order_type=order_type,
         price=price,
-        quantity=10,
-        timestamp=1,
+        quantity=quantity,
+        timestamp=timestamp,
     )
 
 
@@ -26,7 +28,7 @@ def make_order(
 def test_order_cannot_cross_empty_book(side: Side, order_type: OrderType) -> None:
     book = LimitOrderBook()
     price = 100.0 if order_type == OrderType.LIMIT else None
-    order = make_order(1, side, order_type, price)
+    order = make_order(1, side, order_type, 10, price, 1)
 
     assert can_cross(order, book) is False
 
@@ -43,8 +45,8 @@ def test_buy_limit_order_crosses_at_or_above_best_ask(
     price: float, expected: bool
 ) -> None:
     book = LimitOrderBook()
-    book.add_order(make_order(1, Side.SELL, OrderType.LIMIT, 100.0))
-    incoming = make_order(2, Side.BUY, OrderType.LIMIT, price)
+    book.add_order(make_order(1, Side.SELL, OrderType.LIMIT, 10, 100.0, 1))
+    incoming = make_order(2, Side.BUY, OrderType.LIMIT, 10, price, 2)
 
     assert can_cross(incoming, book) is expected
 
@@ -61,8 +63,8 @@ def test_sell_limit_order_crosses_at_or_below_best_bid(
     price: float, expected: bool
 ) -> None:
     book = LimitOrderBook()
-    book.add_order(make_order(1, Side.BUY, OrderType.LIMIT, 100.0))
-    incoming = make_order(2, Side.SELL, OrderType.LIMIT, price)
+    book.add_order(make_order(1, Side.BUY, OrderType.LIMIT, 10, 100.0, 1))
+    incoming = make_order(2, Side.SELL, OrderType.LIMIT, 10, price, 2)
 
     assert can_cross(incoming, book) is expected
 
@@ -78,7 +80,59 @@ def test_market_order_crosses_available_opposite_liquidity(
     incoming_side: Side, resting_side: Side
 ) -> None:
     book = LimitOrderBook()
-    book.add_order(make_order(1, resting_side, OrderType.LIMIT, 100.0))
-    incoming = make_order(2, incoming_side, OrderType.MARKET, None)
+    book.add_order(make_order(1, resting_side, OrderType.LIMIT, 10, 100.0, 1))
+    incoming = make_order(2, incoming_side, OrderType.MARKET, 10, None, 2)
 
     assert can_cross(incoming, book) is True
+
+
+def test_match_quantity_fully_fills_resting_order() -> None:
+    incoming = make_order(
+        1,
+        Side.BUY,
+        OrderType.MARKET,
+        80,
+        None,
+        1,
+    )
+
+    resting = make_order(
+        2,
+        Side.SELL,
+        OrderType.LIMIT,
+        30,
+        101.0,
+        2,
+    )
+
+    traded = match_quantity(incoming, resting)
+
+    assert traded == 30
+    assert incoming.remaining_quantity == 50
+    assert resting.remaining_quantity == 0
+
+
+def test_match_quantity_fully_fills_incoming_order() -> None:
+    incoming = make_order(
+        1,
+        Side.BUY,
+        OrderType.MARKET,
+        20,
+        None,
+        1,
+    )
+
+    resting = make_order(
+        2,
+        Side.SELL,
+        OrderType.LIMIT,
+        100,
+        101.0,
+        2,
+    )
+
+    traded = match_quantity(incoming, resting)
+
+    assert traded == 20
+    assert incoming.remaining_quantity == 0
+    assert resting.remaining_quantity == 80

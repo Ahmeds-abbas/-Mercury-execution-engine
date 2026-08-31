@@ -23,3 +23,15 @@ def can_cross(order: Order, book: LimitOrderBook) -> bool:
         return True
 
     return order.price <= best_bid
+
+
+def match_quantity(incoming: Order, resting: Order) -> int:
+    trade_quantity = min(
+        incoming.remaining_quantity,
+        resting.remaining_quantity,
+    )
+
+    incoming.remaining_quantity -= trade_quantity
+    resting.remaining_quantity -= trade_quantity
+
+    return trade_quantity
