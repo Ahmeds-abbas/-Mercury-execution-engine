@@ -2,16 +2,33 @@
 
 ## Tier 1 — Exchange core
 
-- [ ] Order domain model
-- [ ] Bid/ask representation
-- [ ] Price-time priority
-- [ ] Limit-order insertion
-- [ ] Market-order matching
-- [ ] Partial fills
-- [ ] Order cancellation
-- [ ] Trade/fill records
-- [ ] Unit tests for matching invariants
-- [ ] Basic throughput benchmark
+- [x] Validated Order model
+- [x] BUY / SELL sides
+- [x] LIMIT / MARKET orders
+- [x] Exchange-owned monotonic order IDs
+- [x] Limit Order Book
+- [x] Bid / ask price levels
+- [x] FIFO queues
+- [x] Best bid / best ask
+- [x] Price-time priority
+- [x] Crossing logic
+- [x] Full fills
+- [x] Partial fills
+- [x] Multi-price-level matching
+- [x] Market orders
+- [x] Crossing limit orders
+- [x] Resting limit-order remainders
+- [x] Unfilled market-order handling
+- [x] Trade records
+- [x] Execution prices
+- [x] Buyer / seller order IDs
+- [x] Order cancellation
+- [x] Edge-case tests
+- [x] FIFO matching tests
+- [x] Liquidity exhaustion tests
+- [x] Throughput benchmarks
+
+**Tier 1 status: COMPLETE**
 
 ## Tier 2 — Execution research platform
 
