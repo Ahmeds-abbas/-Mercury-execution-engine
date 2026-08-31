@@ -47,3 +47,18 @@ class LimitOrderBook:
 
         if not queue:
             del book[price]
+
+    def cancel_order(self, order_id: int, side: Side) -> bool:
+        book = self.bids if side == Side.BUY else self.asks
+
+        for price, queue in list(book.items()):
+            for order in queue:
+                if order.order_id == order_id:
+                    queue.remove(order)
+
+                    if not queue:
+                        del book[price]
+
+                    return True
+
+        return False

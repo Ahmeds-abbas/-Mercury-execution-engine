@@ -130,3 +130,39 @@ def test_remove_filled_front_keeps_unfilled_orders() -> None:
     book.remove_filled_front(Side.BUY, 100.0)
 
     assert list(book.bids[100.0]) == [second]
+
+
+def test_cancel_order_removes_correct_order() -> None:
+    book = LimitOrderBook()
+
+    first = make_limit_order(1, Side.BUY, 100.0, timestamp=1)
+    second = make_limit_order(2, Side.BUY, 100.0, timestamp=2)
+
+    book.add_order(first)
+    book.add_order(second)
+
+    cancelled = book.cancel_order(2, Side.BUY)
+
+    assert cancelled is True
+    assert list(book.bids[100.0]) == [first]
+
+
+def test_cancel_order_removes_empty_price_level() -> None:
+    book = LimitOrderBook()
+
+    order = make_limit_order(1, Side.SELL, 101.0)
+
+    book.add_order(order)
+
+    cancelled = book.cancel_order(1, Side.SELL)
+
+    assert cancelled is True
+    assert 101.0 not in book.asks
+
+
+def test_cancel_missing_order_returns_false() -> None:
+    book = LimitOrderBook()
+
+    cancelled = book.cancel_order(999, Side.BUY)
+
+    assert cancelled is False
