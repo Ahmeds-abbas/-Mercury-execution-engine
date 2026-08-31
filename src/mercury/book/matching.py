@@ -35,3 +35,33 @@ def match_quantity(incoming: Order, resting: Order) -> int:
     resting.remaining_quantity -= trade_quantity
 
     return trade_quantity
+
+
+def match_order(order: Order, book: LimitOrderBook) -> int:
+    total_traded = 0
+
+    while order.remaining_quantity > 0 and can_cross(order, book):
+        if order.side == Side.BUY:
+            best_price = book.best_ask()
+
+            if best_price is None:
+                break
+
+            resting_order = book.asks[best_price][0]
+        else:
+            best_price = book.best_bid()
+
+            if best_price is None:
+                break
+
+            resting_order = book.bids[best_price][0]
+
+        traded = match_quantity(order, resting_order)
+        total_traded += traded
+
+        book.remove_filled_front(
+            resting_order.side,
+            best_price,
+        )
+
+    return total_traded

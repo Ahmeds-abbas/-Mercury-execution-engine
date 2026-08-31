@@ -3,7 +3,7 @@ import pytest
 from mercury.book.matching import can_cross, match_quantity
 from mercury.book.order import Order, OrderType, Side
 from mercury.book.order_book import LimitOrderBook
-
+from mercury.book.matching import can_cross, match_order, match_quantity
 
 def make_order(
     order_id: int,
@@ -136,3 +136,44 @@ def test_match_quantity_fully_fills_incoming_order() -> None:
     assert traded == 20
     assert incoming.remaining_quantity == 0
     assert resting.remaining_quantity == 80
+
+def test_market_buy_matches_across_multiple_price_levels() -> None:
+    book = LimitOrderBook()
+
+    first_sell = make_order(
+        1,
+        Side.SELL,
+        OrderType.LIMIT,
+        30,
+        101.0,
+        1,
+    )
+
+    second_sell = make_order(
+        2,
+        Side.SELL,
+        OrderType.LIMIT,
+        100,
+        102.0,
+        2,
+    )
+
+    book.add_order(first_sell)
+    book.add_order(second_sell)
+
+    incoming = make_order(
+        3,
+        Side.BUY,
+        OrderType.MARKET,
+        80,
+        None,
+        3,
+    )
+
+    traded = match_order(incoming, book)
+
+    assert traded == 80
+    assert incoming.remaining_quantity == 0
+
+    assert 101.0 not in book.asks
+    assert book.asks[102.0][0].remaining_quantity == 50
