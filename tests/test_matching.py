@@ -298,3 +298,167 @@ def test_matching_creates_trade_records() -> None:
     assert trade.price == 101.0
     assert trade.quantity == 20
     assert trade.timestamp == 2
+
+def test_same_price_orders_match_fifo() -> None:
+    book = LimitOrderBook()
+
+    first = make_order(
+        1,
+        Side.SELL,
+        OrderType.LIMIT,
+        30,
+        101.0,
+        1,
+    )
+
+    second = make_order(
+        2,
+        Side.SELL,
+        OrderType.LIMIT,
+        30,
+        101.0,
+        2,
+    )
+
+    book.add_order(first)
+    book.add_order(second)
+
+    incoming = make_order(
+        3,
+        Side.BUY,
+        OrderType.MARKET,
+        40,
+        None,
+        3,
+    )
+
+    trades = match_order(incoming, book)
+
+    assert len(trades) == 2
+
+    assert trades[0].seller_order_id == 1
+    assert trades[0].quantity == 30
+
+    assert trades[1].seller_order_id == 2
+    assert trades[1].quantity == 10
+
+    assert second.remaining_quantity == 20
+
+def test_market_order_can_exhaust_all_opposite_liquidity() -> None:
+    book = LimitOrderBook()
+
+    book.add_order(
+        make_order(
+            1,
+            Side.SELL,
+            OrderType.LIMIT,
+            20,
+            101.0,
+            1,
+        )
+    )
+
+    incoming = make_order(
+        2,
+        Side.BUY,
+        OrderType.MARKET,
+        50,
+        None,
+        2,
+    )
+
+    trades = match_order(incoming, book)
+
+    assert sum(trade.quantity for trade in trades) == 20
+    assert incoming.remaining_quantity == 30
+    assert book.best_ask() is None
+
+def test_exact_fill_leaves_both_orders_at_zero() -> None:
+    book = LimitOrderBook()
+
+    resting = make_order(
+        1,
+        Side.SELL,
+        OrderType.LIMIT,
+        25,
+        101.0,
+        1,
+    )
+
+    book.add_order(resting)
+
+    incoming = make_order(
+        2,
+        Side.BUY,
+        OrderType.MARKET,
+        25,
+        None,
+        2,
+    )
+
+    trades = match_order(incoming, book)
+
+    assert len(trades) == 1
+    assert trades[0].quantity == 25
+
+    assert incoming.remaining_quantity == 0
+    assert resting.remaining_quantity == 0
+    assert book.best_ask() is None    
+
+def test_already_filled_incoming_order_does_nothing() -> None:
+    book = LimitOrderBook()
+
+    resting = make_order(
+        1,
+        Side.SELL,
+        OrderType.LIMIT,
+        20,
+        101.0,
+        1,
+    )
+    book.add_order(resting)
+
+    incoming = make_order(
+        2,
+        Side.BUY,
+        OrderType.MARKET,
+        10,
+        None,
+        2,
+    )
+
+    incoming.remaining_quantity = 0
+
+    trades = match_order(incoming, book)
+
+    assert trades == []
+    assert resting.remaining_quantity == 20
+
+
+def test_matching_never_produces_negative_remaining_quantity() -> None:
+    incoming = make_order(
+        1,
+        Side.BUY,
+        OrderType.MARKET,
+        100,
+        None,
+        1,
+    )
+
+    resting = make_order(
+        2,
+        Side.SELL,
+        OrderType.LIMIT,
+        30,
+        101.0,
+        2,
+    )
+
+    traded = match_quantity(incoming, resting)
+
+    assert traded == 30
+    assert incoming.remaining_quantity == 70
+    assert resting.remaining_quantity == 0
+
+    assert incoming.remaining_quantity >= 0
+    assert resting.remaining_quantity >= 0    

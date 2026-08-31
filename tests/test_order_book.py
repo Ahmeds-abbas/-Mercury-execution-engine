@@ -166,3 +166,26 @@ def test_cancel_missing_order_returns_false() -> None:
     cancelled = book.cancel_order(999, Side.BUY)
 
     assert cancelled is False
+
+def test_cancel_partially_filled_order() -> None:
+    book = LimitOrderBook()
+
+    order = make_limit_order(
+        1,
+        Side.BUY,
+        100.0,
+        quantity=50,
+        timestamp=1,
+    )
+
+    book.add_order(order)
+
+    order.remaining_quantity = 20
+
+    cancelled = book.cancel_order(
+        order.order_id,
+        Side.BUY,
+    )
+
+    assert cancelled is True
+    assert 100.0 not in book.bids
