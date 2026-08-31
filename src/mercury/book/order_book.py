@@ -1,8 +1,6 @@
 from collections import deque
 
 from mercury.book.order import Order, Side
-from src.mercury import book
-from src.mercury.book import order
 
 
 class LimitOrderBook:
@@ -26,7 +24,6 @@ class LimitOrderBook:
             return None
 
         return max(self.bids)
-
 
     def best_ask(self) -> float | None:
         if not self.asks:
