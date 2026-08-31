@@ -177,3 +177,88 @@ def test_market_buy_matches_across_multiple_price_levels() -> None:
 
     assert 101.0 not in book.asks
     assert book.asks[102.0][0].remaining_quantity == 50
+
+
+def test_market_sell_matches_across_multiple_price_levels() -> None:
+    book = LimitOrderBook()
+
+    first_buy = make_order(
+        1,
+        Side.BUY,
+        OrderType.LIMIT,
+        30,
+        100.0,
+        1,
+    )
+
+    second_buy = make_order(
+        2,
+        Side.BUY,
+        OrderType.LIMIT,
+        100,
+        99.0,
+        2,
+    )
+
+    book.add_order(first_buy)
+    book.add_order(second_buy)
+
+    incoming = make_order(
+        3,
+        Side.SELL,
+        OrderType.MARKET,
+        80,
+        None,
+        3,
+    )
+
+    traded = match_order(incoming, book)
+
+    assert traded == 80
+    assert incoming.remaining_quantity == 0
+
+    assert 100.0 not in book.bids
+    assert book.bids[99.0][0].remaining_quantity == 50
+
+
+def test_limit_buy_stops_when_next_ask_is_above_limit() -> None:
+    book = LimitOrderBook()
+
+    book.add_order(
+        make_order(
+            1,
+            Side.SELL,
+            OrderType.LIMIT,
+            30,
+            101.0,
+            1,
+        )
+    )
+
+    book.add_order(
+        make_order(
+            2,
+            Side.SELL,
+            OrderType.LIMIT,
+            100,
+            102.0,
+            2,
+        )
+    )
+
+    incoming = make_order(
+        3,
+        Side.BUY,
+        OrderType.LIMIT,
+        80,
+        101.0,
+        3,
+    )
+
+    traded = match_order(incoming, book)
+
+    assert traded == 30
+    assert incoming.remaining_quantity == 50
+
+    assert 101.0 not in book.asks
+    assert book.asks[102.0][0].remaining_quantity == 100    
